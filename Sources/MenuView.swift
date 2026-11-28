@@ -153,6 +153,7 @@ struct MenuView: View {
             BatteryLabel(symbol: "airpod.right", battery: buds.right)
             Spacer(minLength: 0)
             BatteryLabel(symbol: "airpods.chargingcase", battery: buds.caseBattery)
+                .help(buds.caseBatteryCached ? "Last known case battery (buds out of case)" : "Charging case")
         }
         .padding(.horizontal, 6)
     }

@@ -37,6 +37,8 @@ final class BudsController: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
     @Published private(set) var left: Battery?
     @Published private(set) var right: Battery?
     @Published private(set) var caseBattery: Battery?
+    /// True when `caseBattery` is a remembered reading after the buds stopped seeing the case.
+    @Published private(set) var caseBatteryCached = false
     /// Low-latency ("game") mode.
     @Published private(set) var gameMode: Bool?
     @Published private(set) var eqID: UInt8?
@@ -602,7 +604,7 @@ final class BudsController: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
         }
         log?(.info, "\(device.name ?? "buds") disconnected from Mac")
         closeChannel()
-        left = nil; right = nil; caseBattery = nil
+        left = nil; right = nil; caseBattery = nil; caseBatteryCached = false
         retryCount = 0
         scheduleRetry()
     }
@@ -645,6 +647,11 @@ final class BudsController: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
         // A mode picked while disconnected is newer than the remembered one, so it wins.
         restoreNoise = rememberSettings() && queuedMode == nil
         restoreLowLatency = rememberSettings()
+        if caseBattery == nil, let key = device?.addressString,
+           let saved = Self.loadRemembered()[key]?.caseBattery {
+            caseBattery = Battery(level: saved, charging: false)
+            caseBatteryCached = true
+        }
         send(Command.hello)
         send(Command.productID)
         // A mode requested while disconnected waits for the product ID, so it uses the right layout.
@@ -851,7 +858,17 @@ final class BudsController: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
             switch p[i] {
             case 1: left = battery
             case 2: right = battery
-            case 3: caseBattery = (battery.level > 0 || battery.charging) ? battery : nil
+            case 3:
+                // Buds send 0% not-charging once out of the case / lid closed; keep the last known
+                // level (without stale charging state) so the case percentage stays visible.
+                if battery.level > 0 || battery.charging {
+                    caseBattery = battery
+                    caseBatteryCached = false
+                    remember { $0.caseBattery = battery.level }
+                } else if let existing = caseBattery {
+                    caseBattery = Battery(level: existing.level, charging: false)
+                    caseBatteryCached = true
+                }
             default: break
             }
             i += 2
@@ -875,7 +892,7 @@ final class BudsController: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
         mode = nil
         level = nil
         noiseBit = nil
-        left = nil; right = nil; caseBattery = nil
+        left = nil; right = nil; caseBattery = nil; caseBatteryCached = false
         gameMode = nil
         eqID = nil
         pendingEQID = nil
@@ -900,6 +917,7 @@ final class BudsController: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
         var mode: String?
         var level: String?
         var lowLatency: Bool?
+        var caseBattery: Int?
     }
 
     private static let rememberedKey = "rememberedSettings"
