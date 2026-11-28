@@ -246,6 +246,11 @@ enum EQPresets {
         case 34: "Vibrant"
         case 40: "Dynaudio Vocal"
         case 41: "Clear"
+        // realme Link presets (101–104 avoid colliding with HeyMelody's 1–41).
+        case 101: "Original sound"
+        case 102: "Deep Bass"
+        case 103: "Serenade"
+        case 104: "Clear Bass"
         default: "Preset \(type)"
         }
     }

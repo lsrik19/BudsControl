@@ -47,6 +47,24 @@ FEATURE_KEYS = {
 # Buds Pro 3 report their ANC levels in bits 12-15 (from PR #3 by Bhanu, tested on the buds).
 EXTRA_REPORTED_BITS = {"064014": {12: 4, 13: 8, 14: 3, 15: 7}}
 
+# Hardware-verified realme models (not in HeyMelody's whitelist).
+VERIFIED_REALME = {
+    "063C12": dict(
+        name="realme Buds T310", brand="realme",
+        modes=[(0, 1), (1, 2), (2, 3), (3, 4), (4, 8)],
+        presets=[(2, 103), (0, 101), (3, 104), (1, 102)],
+        features=["customEQ", "equalizer", "findBuds", "gestures", "lowLatency", "noiseControl"],
+        known=True,
+    ),
+    "066452": dict(
+        name="realme Buds T500 Pro", brand="realme",
+        modes=[(0, 1), (1, 2), (2, 3), (3, 4), (4, 8), (5, 7)],
+        presets=[(2, 103), (0, 101), (3, 104), (1, 102)],
+        features=["customEQ", "equalizer", "findBuds", "gestures", "lowLatency", "noiseControl"],
+        known=True,
+    ),
+}
+
 models = {}
 for block in re.split(r"\n\s*Profile\(", profile_src)[1:]:
     pid = re.search(r'productIdHex = "([0-9A-F]+)"', block).group(1)
@@ -70,6 +88,8 @@ for pid in ctl_layouts:
                                 features=[], known=False))
 for pid in sorted(realme_ids):
     models.setdefault(pid, dict(name="", brand="realme", modes=[], presets=[], features=[], known=False))
+for pid, info in VERIFIED_REALME.items():
+    models[pid] = dict(info)
 
 
 def swift_map(d):
@@ -79,6 +99,8 @@ def swift_map(d):
 def write_layout(pid, m):
     if pid in ctl_layouts:
         return ctl_layouts[pid]
+    if pid in VERIFIED_REALME:
+        return dict(VERIFIED_REALME[pid]["modes"])
     if m["brand"] == "realme":
         return realme_layout
     return {}
